@@ -1,0 +1,7 @@
+# Python dependencies for the storytelling platform and m-sarg face.
+# Versions recorded from the working development environment.
+# ROS and motor-driver dependencies are installed separately.
+
+openai==1.58.1
+azure-cognitiveservices-speech==1.46.0
+aiohttp==3.14.5

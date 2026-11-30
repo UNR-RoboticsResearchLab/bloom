@@ -45,3 +45,33 @@ and physical movements on M before study use.
 
 Real nod requests require motion_preview:=false and a running
 m-sarg servo driver. Physical nod settings remain unverified on M.
+
+## Install storytelling Python dependencies
+
+Use a Python 3.12 virtual environment created with
+--system-site-packages so it can access the ROS Jazzy Python packages.
+
+With that environment activated, run from Bloom's robot directory:
+
+    python -m pip install -r requirements-storytelling.txt
+    python -m pip check
+
+These versions were recorded on the development computer.
+Installation and operation on the Raspberry Pi still require verification.
+
+## Other prerequisites
+
+These are not installed by the Python requirements file:
+
+- ROS 2 Jazzy, including launch_ros, rclpy, std_msgs, and std_srvs.
+- colcon and the dependencies required to build m_sarg_msgs.
+- Linux audio libraries required by Azure Speech.
+- paplay, supplied by Ubuntu's pulseaudio-utils package, with a working
+  PulseAudio-compatible audio server.
+- A graphical session and supported browser for the local M face.
+- The separate m-sarg repository and its documented robot-kit/hardware
+  dependencies when physical movements are enabled.
+- Azure credentials configured locally outside Git.
+
+The researcher's control webpage uses Python's standard library and
+does not need a separate frontend dependency installation.

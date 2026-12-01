@@ -29,6 +29,7 @@ export function signInSession(user) {
       id: user.id,
       email: user.email,
       role: user.role,
+      ...(user.mustChangePassword ? { mustChangePassword: true } : {}),
       name: user.fullName || "",
       fullName: user.fullName || "",
       userName: user.userName || "",
@@ -70,6 +71,8 @@ export function dashboardPathForRole(role) {
 
   // Map each role to its corresponding dashboard route
   switch (normalized) {
+    case "sassym":
+      return "/sassy-m";
     case "researcher":
       return "/rsr-study";
     case "admin":

@@ -33,7 +33,7 @@ export default function NavMenu() {
     : "/";
 
   const role = user?.role?.toLowerCase();
-  const canPairRobot = isLoggedIn && role !== "student";
+  const canPairRobot = isLoggedIn && role !== "student" && !user?.mustChangePassword;
 
   const { isPaired, robotCode, unpair } = useRobotPairing();
   const [showPairRobotCard, setShowPairRobotCard] = useState(false);
@@ -58,6 +58,7 @@ export default function NavMenu() {
           </NavbarBrand>
 
           <Nav className="d-flex flex-row gap-3 align-items-center">
+            {role === "admin" && <NavItem><NavLink tag={Link} to="/sassy-m/accounts">Sassy M accounts</NavLink></NavItem>}
             {["admin", "researcher"].includes(role) && <NavItem><NavLink tag={Link} to="/rsr-study">RSR Study</NavLink></NavItem>}
             <NavItem>
               <NavLink tag={Link} to={homePath} className="text-dark">
@@ -71,14 +72,14 @@ export default function NavMenu() {
               </NavLink>
             </NavItem>
 
-            {isLoggedIn && (<NavItem>
+            {isLoggedIn && role !== "sassym" && (<NavItem>
               <NavLink tag={Link} to="/browse-lessons" className="text-dark">
                 Lessons
               </NavLink>
             </NavItem>
           )}
 
-            {isLoggedIn && (<NavItem>
+            {isLoggedIn && role !== "sassym" && (<NavItem>
               <NavLink tag={Link} to="/rsr-assessment" className="text-dark">
                 RSR
               </NavLink>

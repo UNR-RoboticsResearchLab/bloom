@@ -7,6 +7,7 @@ import SignUp from "./pages/SignUp";
 import { RequireAuth, RequireRole } from "./components/RouteGuards";
 import About from "./pages/About";
 import Home from "./pages/Home";
+import { SassyMAccount, SassyMDashboard, SassyMKiosk, SassyMPassword } from "./pages/SassyM/SassyM";
 
 import AdminDashboard from "./components/dashboard/AdminDashboard";
 import TeacherDashboard from "./components/dashboard/TeacherDashboard";
@@ -77,6 +78,15 @@ export default function App() {
         <Route path="/teacher" element={<TeacherDashboard />} />
         <Route path="/student" element={<StudentDashboard />} />
         <Route path="/slp" element={<SlpDashboard />} />
+
+        <Route path="/sassy-m/office/:officeId" element={<SassyMKiosk />} />
+        <Route element={<RequireRole allow={["sassym"]} />}>
+          <Route path="/sassy-m" element={<SassyMDashboard />} />
+          <Route path="/sassy-m/password" element={<SassyMPassword />} />
+        </Route>
+        <Route element={<RequireRole allow={["admin"]} />}>
+          <Route path="/sassy-m/accounts" element={<SassyMAccount />} />
+        </Route>
 
         {/* Protected */}
         <Route element={<RequireAuth />}>

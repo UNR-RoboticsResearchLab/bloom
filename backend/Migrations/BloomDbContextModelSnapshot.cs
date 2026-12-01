@@ -740,6 +740,66 @@ namespace bloom.Migrations
                     b.ToTable("RobotStateHistories", (string)null);
                 });
 
+            modelBuilder.Entity("bloom.Models.SassyMOffice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Sass")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Hours")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Contact")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+                    b.HasIndex("OwnerId").IsUnique();
+                    b.ToTable("SassyMOffices");
+                });
+
+            modelBuilder.Entity("bloom.Models.SassyMMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("OfficeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("ReplyTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+                    b.HasIndex("OfficeId", "CreatedAtUtc");
+                    b.ToTable("SassyMMessages");
+                });
+
             modelBuilder.Entity("bloom.Models.RsrAnimationBehavior", b =>
                 {
                     b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("char(36)");
@@ -1247,6 +1307,28 @@ namespace bloom.Migrations
             modelBuilder.Entity("bloom.Models.SLPClient", b =>
                 {
                     b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("bloom.Models.SassyMOffice", b =>
+                {
+                    b.HasOne("bloom.Models.Account", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("bloom.Models.SassyMMessage", b =>
+                {
+                    b.HasOne("bloom.Models.SassyMOffice", "Office")
+                        .WithMany()
+                        .HasForeignKey("OfficeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Office");
                 });
 
             modelBuilder.Entity("bloom.Models.StepInteraction", b =>

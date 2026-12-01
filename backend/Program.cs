@@ -237,6 +237,9 @@ builder.Services.AddSingleton<IRepeatRequestDetector, RepeatRequestDetector>();
 builder.Services.AddSingleton<IIdleModeService, IdleModeService>();
 builder.Services.AddSingleton<IVoiceOverrideService, VoiceOverrideService>();
 builder.Services.AddSingleton<IRsrSpeechService, RsrSpeechService>();
+builder.Services.AddSingleton<RsrAnimationPlayback>();
+builder.Services.AddScoped<SassyMAccountProvisioner>();
+builder.Services.AddMemoryCache();
 
 // AutoRSR microservice integration
 var autoRsrBaseUrl = builder.Configuration["AutoRsr:BaseUrl"] ?? "http://localhost:5050";
@@ -337,6 +340,41 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+// Sassy M accounts can use their own routes and the existing pairing endpoints.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (!context.User.IsInRole(SassyMAccountProvisioner.Role) || !path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+    {
+        await next();
+        return;
+    }
+
+    var parts = path.TrimEnd('/').ToLowerInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries);
+    var login = path.Equals("/api/user/login", StringComparison.OrdinalIgnoreCase);
+    var logout = path.Equals("/api/rsr-study/auth/logout", StringComparison.OrdinalIgnoreCase);
+    var setup = path.Equals("/api/sassy-m/accounts/password", StringComparison.OrdinalIgnoreCase);
+    var pending = context.User.HasClaim(claim => claim.Type == SassyMAccountProvisioner.PasswordChangeClaim);
+    var method = context.Request.Method;
+    var pairing = parts is ["api", "session", "join", _] && HttpMethods.IsGet(method)
+        || parts is ["api", "session", _, "robots"] && HttpMethods.IsGet(method)
+        || parts is ["api", "session", _, "user"] && HttpMethods.IsDelete(method);
+    var speech = parts is ["api", "rsr-speech", "sentences"] && HttpMethods.IsGet(method)
+        || parts is ["api", "rsr-speech", _, "queue"] && HttpMethods.IsPost(method);
+    var dashboard = context.Request.Path.StartsWithSegments("/api/sassy-m", StringComparison.OrdinalIgnoreCase);
+    if (login || logout || setup || (!pending && (dashboard || pairing || speech)))
+    {
+        await next();
+        return;
+    }
+
+    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+    await context.Response.WriteAsJsonAsync(new
+    {
+        message = pending ? "Set your personal password before opening Sassy M." : "This account is limited to Sassy M.",
+        mustChangePassword = pending
+    });
+});
 app.UseAuthorization();
 
 
@@ -368,6 +406,20 @@ using (var scope = app.Services.CreateScope())
             Environment.GetEnvironmentVariable("STUDY_ACCOUNT_PASSWORD") ?? "",
             Environment.GetEnvironmentVariable("STUDY_ACCOUNT_ROLE") ?? "Researcher");
         Console.WriteLine("Study account created.");
+        return;
+    }
+    if (builder.Configuration.GetValue<bool>("ProvisionSassyMAccount"))
+    {
+        var email = Environment.GetEnvironmentVariable("SASSY_M_ACCOUNT_EMAIL") ?? "";
+        var passwordFile = Environment.GetEnvironmentVariable("SASSY_M_ACCOUNT_PASSWORD_FILE");
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(passwordFile))
+            throw new InvalidOperationException("Provide a Sassy M email and password file.");
+        var password = (await File.ReadAllTextAsync(passwordFile)).TrimEnd('\r', '\n');
+        var accounts = scope.ServiceProvider.GetRequiredService<SassyMAccountProvisioner>();
+        var (result, _) = await accounts.CreateAsync("Sassy M", email, password);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
+        Console.WriteLine("Sassy M account created. Password change required at sign-in.");
         return;
     }
     // Check if admin account exists, if not create one

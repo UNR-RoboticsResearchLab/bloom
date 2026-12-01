@@ -51,7 +51,7 @@ namespace bloom.Controllers
         /// <param name="account"></param>
         /// <returns>a cookie</returns>
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto account)
+        public async Task<IActionResult> Login([FromBody] LoginDto account, [FromServices] UserManager<Account> users)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
@@ -77,7 +77,9 @@ namespace bloom.Controllers
                     user.Email,
                     user.FullName,
                     user.EmailConfirmed,
-                    user.Role
+                    user.Role,
+                    mustChangePassword = user.Role == SassyMAccountProvisioner.Role &&
+                        (await users.GetClaimsAsync(user)).Any(claim => claim.Type == SassyMAccountProvisioner.PasswordChangeClaim)
                 }
             });
         }

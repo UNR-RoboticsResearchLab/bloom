@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 
 export default function Layout({ children }) {
   const { pathname } = useLocation();
-  if ((pathname.startsWith('/rsr-study/child/') || pathname === '/rsr-study/login')) return <>{children}</>;
+  if ((pathname.startsWith('/sassy-m/office/') || pathname.startsWith('/rsr-study/child/') || pathname === '/rsr-study/login')) return <>{children}</>;
   return (
     <div>
       <NavMenu />

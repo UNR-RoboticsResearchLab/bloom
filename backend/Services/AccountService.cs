@@ -216,7 +216,8 @@ namespace bloom.Services
                 return Microsoft.AspNetCore.Identity.SignInResult.Failed;
             }
 
-            return await _signInManager.PasswordSignInAsync(user.UserName ?? "", password, isPersistent: false, lockoutOnFailure: false);
+            return await _signInManager.PasswordSignInAsync(user.UserName ?? "", password, isPersistent: false,
+                lockoutOnFailure: user.Role == SassyMAccountProvisioner.Role);
 
             }
     }

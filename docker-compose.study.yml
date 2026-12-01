@@ -11,6 +11,8 @@ services:
     env_file:
       - path: backend/.env
         required: false
+      - path: .runtime/rsr-playback.env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080

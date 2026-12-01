@@ -31,6 +31,8 @@ namespace bloom.Data
         public DbSet<SLPClient> SLPClients { get; set; }
         public DbSet<RsrAssessment> RsrAssessments { get; set; }
         public DbSet<RsrAnimationBehavior> RsrAnimationBehaviors { get; set; }
+        public DbSet<SassyMOffice> SassyMOffices { get; set; }
+        public DbSet<SassyMMessage> SassyMMessages { get; set; }
         public DbSet<Behavior> Behaviors { get; set; }
 
         public BloomDbContext(DbContextOptions<BloomDbContext> dbContextOptions) : base(dbContextOptions)
@@ -42,6 +44,9 @@ namespace bloom.Data
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            builder.Entity<SassyMOffice>().HasIndex(office => office.OwnerId).IsUnique();
+            builder.Entity<SassyMMessage>().HasIndex(message => new { message.OfficeId, message.CreatedAtUtc });
 
             // Configure tables
             builder.Entity<Account>(entity => { entity.ToTable("Accounts"); });
@@ -252,7 +257,7 @@ namespace bloom.Data
 
         public static async Task SeedDatabaseRoles(RoleManager<IdentityRole> roleMgr)
         {
-            string[] roleNames = { "Admin", "SLP", "Student", "Researcher", "Participant" };
+            string[] roleNames = { "Admin", "SLP", "Student", "Researcher", "Participant", "SassyM" };
 
             foreach (var roleName in roleNames)
             {

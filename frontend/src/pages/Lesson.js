@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useApiClient } from "../context/ApiClientContext";
 import { useRobotPairing } from "../context/RobotPairingContext";
 import { getSession } from "../utils/auth";
-import SelectStudentCard from "./SelectStudentCard";
+import StartLessonDialog from "../components/StartLesson";
 import LessonBuilder from "../components/LessonBuilder";
 import { PairRobotCard } from "./PairRobotCard";
 import { getLessonTypeConfig } from "../utils/lessonTypes";
@@ -110,8 +110,7 @@ export default function Lesson() {
     const { isPaired, sessionId } = useRobotPairing();
 
     const [lesson, setLesson] = useState(null);
-    const [students, setStudents] = useState([]);
-    const [showSelectStudent, setShowSelectStudent] = useState(false);
+    const [showStartLesson, setShowStartLesson] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
     const [showAdapt, setShowAdapt] = useState(false);
     const [showPairToTest, setShowPairToTest] = useState(false);
@@ -143,11 +142,6 @@ export default function Lesson() {
 
     function toggleAllSteps() {
         setOpenSteps(allStepsExpanded ? new Set() : new Set(steps.map((_, i) => i)));
-    }
-
-    function handleStudentSelect(student) {
-        setShowSelectStudent(false);
-        navigate("/lesson-view", { state: { lesson, student } });
     }
 
     function handleTestOnRobot() {
@@ -186,21 +180,6 @@ export default function Lesson() {
         }
         loadLesson();
     }, [lessonId, apiClient]);
-
-    useEffect(() => {
-        async function loadStudents() {
-            try {
-                const data = await apiClient.getStudents();
-                const normalized = Array.isArray(data)
-                    ? data.map((c) => ({ id: c.studentId, fullName: c.studentName, email: c.email ?? "N/A" }))
-                    : [];
-                setStudents(normalized);
-            } catch (err) {
-                setStudents([]);
-            }
-        }
-        loadStudents();
-    }, [apiClient]);
 
     if (!lesson) {
         return (
@@ -326,7 +305,7 @@ export default function Lesson() {
             {/* CTA */}
             <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <button
-                    onClick={() => setShowSelectStudent(true)}
+                    onClick={() => setShowStartLesson(true)}
                     className="rounded-xl bg-indigo-600 px-10 py-4 text-base font-semibold text-white shadow-md hover:bg-indigo-500 active:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                 >
                     Start Lesson
@@ -342,19 +321,8 @@ export default function Lesson() {
                 </button>
             </div>
 
-            {showSelectStudent && (
-                <div
-                    className="fixed inset-0 flex items-center justify-center bg-black/40 z-50"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Select a student to start the lesson"
-                >
-                    <SelectStudentCard
-                        students={students}
-                        onSelect={handleStudentSelect}
-                        onCancel={() => setShowSelectStudent(false)}
-                    />
-                </div>
+            {showStartLesson && (
+                <StartLessonDialog initialLesson={lesson} onClose={() => setShowStartLesson(false)} />
             )}
 
             {showPairToTest && (

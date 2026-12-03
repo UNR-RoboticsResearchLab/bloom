@@ -2,16 +2,22 @@ import { useApiClient } from "../context/ApiClientContext";
 import { useRobotPairing } from "../context/RobotPairingContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PairRobotCard } from "./PairRobotCard";
 
 export default function LessonView() {
     const location = useLocation();
     const navigate = useNavigate();
     const api = useApiClient();
     const { sessionId: pairedSessionId, clearLocal } = useRobotPairing();
+    // Set once the lesson has been sent to the robot; the unmount cleanup only
+    // stops a lesson that actually started.
     const hasStartedRef = useRef(false);
+    const initRef = useRef(false);
     const lessonEndedRef = useRef(false);
 
-    const { lesson, student } = location.state || {};
+    // alreadyStarted: the start-lesson dialog sent the lesson to the robot
+    // before navigating here, so this page must not start it a second time.
+    const { lesson, student, alreadyStarted } = location.state || {};
     const lessonId = lesson?.id ?? lesson?.Id;
 
     const [activeSessionId, setActiveSessionId] = useState(pairedSessionId);
@@ -26,6 +32,10 @@ export default function LessonView() {
     const [isEndingLesson, setIsEndingLesson] = useState(false);
     const [isPaused, setIsPaused] = useState(false);
     const [isTogglingPause, setIsTogglingPause] = useState(false);
+    // null, "no-robot" (nothing paired) or "failed" (the robot rejected the start).
+    const [startError, setStartError] = useState(null);
+    const [isStarting, setIsStarting] = useState(false);
+    const [showPairRobot, setShowPairRobot] = useState(false);
 
     const [conversation, setConversation] = useState([]);
 
@@ -151,62 +161,67 @@ export default function LessonView() {
         return pairedSessionId;
     }, [pairedSessionId]);
 
-    useEffect(() => {
-        async function startLesson() {
-            if (!lesson || !student) {
-                navigate("/browse-lessons");
-                return;
-            }
-
-            if (!lessonId) {
-                console.error("Missing lessonId");
-                return;
-            }
-
-            if (hasStartedRef.current) {
-                return;
-            }
-
+    // Sends the lesson to the robot (unless the start dialog already did) and
+    // loads what this page shows. Failures are shown on the page: before, a
+    // missing or stale pairing left the SLP on a console that did nothing,
+    // with the reason only in the browser console.
+    const beginLesson = useCallback(
+        async (sessionIdToUse, { skipStart = false } = {}) => {
+            setStartError(null);
+            setIsStarting(true);
+            setActiveSessionId(sessionIdToUse);
             hasStartedRef.current = true;
 
             try {
-                const sessionIdToUse = getValidSessionId();
-
-                if (!sessionIdToUse) {
-                    console.error("Missing sessionId");
-                    return;
+                if (!skipStart) {
+                    const res = await api.startLessonSession(
+                        sessionIdToUse,
+                        lessonId,
+                        student?.id ?? student?.studentId ?? sessionIdToUse
+                    );
+                    console.log("Lesson session started:", res);
                 }
-
-                console.log("Starting lesson session with:", {
-                    lessonId,
-                    sessionId: sessionIdToUse,
-                    student,
-                });
-
-                const res = await api.startLessonSession(sessionIdToUse, lessonId, student?.id ?? student?.studentId ?? sessionIdToUse);
-                console.log("Lesson session started:", res);
-
-                await loadLessonSteps();
-                await loadSessionHistory(sessionIdToUse);
             } catch (error) {
                 console.error("Failed to start lesson session:", error);
+                hasStartedRef.current = false;
                 clearLocal();
                 setActiveSessionId(null);
+                setStartError("failed");
+                setIsStarting(false);
+                return;
             }
+
+            setIsStarting(false);
+            await loadLessonSteps();
+            await loadSessionHistory(sessionIdToUse);
+        },
+        [api, lessonId, student, clearLocal, loadLessonSteps, loadSessionHistory]
+    );
+
+    useEffect(() => {
+        if (!lesson || !student) {
+            navigate("/browse-lessons");
+            return;
         }
 
-        startLesson();
-    }, [
-        lesson,
-        student,
-        lessonId,
-        navigate,
-        api,
-        clearLocal,
-        getValidSessionId,
-        loadLessonSteps,
-        loadSessionHistory,
-    ]);
+        if (!lessonId) {
+            console.error("Missing lessonId");
+            return;
+        }
+
+        if (initRef.current) {
+            return;
+        }
+        initRef.current = true;
+
+        const sessionIdToUse = getValidSessionId();
+        if (!sessionIdToUse) {
+            setStartError("no-robot");
+            return;
+        }
+
+        beginLesson(sessionIdToUse, { skipStart: Boolean(alreadyStarted) });
+    }, [lesson, student, lessonId, alreadyStarted, navigate, getValidSessionId, beginLesson]);
 
     useEffect(() => {
         if (!activeSessionId) return;
@@ -413,6 +428,70 @@ export default function LessonView() {
 
     if (!lesson || !student) {
         return null;
+    }
+
+    if (startError) {
+        return (
+            <div className="mx-auto mt-8 max-w-xl rounded-lg border border-gray-200 bg-white p-6">
+                <p className="text-sm font-semibold text-amber-700">Lesson not started</p>
+                <h1 className="mt-1 text-2xl font-bold text-gray-900">{lessonTitle}</h1>
+                <p className="mt-1 text-sm text-gray-600">
+                    Student: <span className="font-semibold text-gray-900">{studentName}</span>
+                </p>
+
+                <p role="alert" className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {startError === "no-robot"
+                        ? "No robot is paired, so nothing was sent to a robot."
+                        : "The robot didn't accept the lesson. Its pairing may have expired, so Bloom unpaired it."}
+                </p>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                    {pairedSessionId ? (
+                        <button
+                            type="button"
+                            onClick={() => beginLesson(pairedSessionId)}
+                            disabled={isStarting}
+                            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
+                        >
+                            {isStarting ? "Starting…" : "Try again"}
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setShowPairRobot(true)}
+                            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                        >
+                            Pair a robot and start
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/lesson/${lessonId}`)}
+                        className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                        Back to lesson
+                    </button>
+                </div>
+
+                {showPairRobot && (
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Pair a robot to start the lesson"
+                    >
+                        <PairRobotCard
+                            onCancel={() => setShowPairRobot(false)}
+                            onPaired={(newSessionId) => {
+                                setShowPairRobot(false);
+                                if (newSessionId) beginLesson(newSessionId);
+                            }}
+                            onUnpaired={() => setShowPairRobot(false)}
+                        />
+                    </div>
+                )}
+            </div>
+        );
     }
 
     return (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApiClient } from "../context/ApiClientContext";
+import StartLessonDialog from "../components/StartLesson";
 
 function getInitials(name) {
     return name
@@ -20,6 +21,7 @@ export default function Student() {
     const [lessonHistory, setLessonHistory] = useState([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(true);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [showStartLesson, setShowStartLesson] = useState(false);
 
     useEffect(() => {
         async function loadStudent() {
@@ -118,14 +120,23 @@ export default function Student() {
                         </p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={handleDeleteStudent}
-                        disabled={isDeleting}
-                        className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-red-300"
-                    >
-                        {isDeleting ? "Deleting..." : "Delete Account"}
-                    </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowStartLesson(true)}
+                            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+                        >
+                            Start lesson
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleDeleteStudent}
+                            disabled={isDeleting}
+                            className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-red-300"
+                        >
+                            {isDeleting ? "Deleting..." : "Delete Account"}
+                        </button>
+                    </div>
 
                     </div>
                 </div>
@@ -189,6 +200,10 @@ export default function Student() {
                     )}
                 </div>
             </div>
+
+            {showStartLesson && (
+                <StartLessonDialog initialStudentId={studentId} onClose={() => setShowStartLesson(false)} />
+            )}
         </div>
     );
 }

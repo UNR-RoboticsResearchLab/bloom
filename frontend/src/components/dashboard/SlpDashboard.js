@@ -1,21 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "./DashboardLayout";
 import LessonCard from "../LessonCard";
 import { StudentCard } from "../../pages/StudentCard";
-import { PairRobotCard } from "../../pages/PairRobotCard";
 import { CustomizeRobotCard } from "../../pages/CustomizeRobotCard";
+import { StartLessonCard } from "../StartLesson";
 import { RobotIdleControlPanel } from "../RobotIdleControlPanel";
 import { RobotVoiceControl } from "../RobotVoiceControl";
 import { useApiClient } from "../../context/ApiClientContext";
 import { useRobotPairing } from "../../context/RobotPairingContext";
 import { getSession } from "../../utils/auth";
-
-const mockSTT = {
-  L1: { S1: { accuracy: 0.72, success: 12, fail: 4 }, S2: { accuracy: 0.86, success: 18, fail: 2 } },
-  L2: { S1: { accuracy: 0.90, success: 24, fail: 3 } },
-  L3: { S2: { accuracy: 0.81, success: 15, fail: 4 } },
-};
 
 const NOTES_KEY = "lessonNotes";
 
@@ -50,7 +44,6 @@ export default function SlpDashboard() {
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
   useNotes();
-  const [showPairRobotCard, setShowPairRobotCard] = useState(false);
   const { sessionId, isPaired } = useRobotPairing();
   const [lessons, setLessons] = useState([]);
 
@@ -138,19 +131,6 @@ export default function SlpDashboard() {
 
   const studentsForLesson = students;
 
-  const headerStats = useMemo(() => {
-    const totalLessons = lessons.length;
-    const totalStudents = students.length;
-    const accVals = Object.values(mockSTT).flatMap((obj) =>
-      Object.values(obj).map((v) => v.accuracy)
-    );
-    const avgAcc = accVals.length
-      ? accVals.reduce((a, b) => a + b, 0) / accVals.length
-      : 0;
-
-    return { totalLessons, totalStudents, avgAcc };
-  }, [lessons, students]);
-
   function goToStudent(student) {
       const id = student.id ?? student.Id;
       navigate(`/student/${id}`);
@@ -167,34 +147,7 @@ export default function SlpDashboard() {
         ) : null
       }
     >
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg bg-white p-4 shadow">
-          <div className="text-sm text-gray-600">Lessons</div>
-          <div className="mt-1 text-2xl font-semibold">{headerStats.totalLessons}</div>
-        </div>
-        <div className="rounded-lg bg-white p-4 shadow">
-          <div className="text-sm text-gray-600">Students Assigned</div>
-          <div className="mt-1 text-2xl font-semibold">{headerStats.totalStudents}</div>
-        </div>
-        <div className="rounded-lg hover:bg-blue-200 hover:cursor-pointer p-4 shadow" 
-            onClick={()=>{
-                setShowPairRobotCard(true);
-              }}>
-          <div className="text-sm text-gray-600">Robot Status</div>
-          <div className="mt-1 flex items-center gap-2">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                isPaired ? "bg-green-500" : "bg-red-500"
-              }`}
-
-            />
-
-            <span className="text-2xl font-semibold">
-              {isPaired ? "Connected" : "Disconnected"}
-            </span>
-          </div>
-        </div>
-      </div>
+      <StartLessonCard />
 
       {isPaired && sessionId && (
         <div className="mt-6 space-y-4">
@@ -371,22 +324,6 @@ export default function SlpDashboard() {
           </ul>
         </section>
       </div> */}
-      {showPairRobotCard && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center">
-                          <div
-                          className="absolute inset-0 bg-black/40"
-                          onClick={() => setShowPairRobotCard(false)}
-                          />
-      
-                          <div className="relative z-10 w-full max-w-xl px-4">
-                              <PairRobotCard
-                                onCancel={() => setShowPairRobotCard(false)}
-                                onPaired={() => setShowPairRobotCard(false)}
-                                onUnpaired={() => setShowPairRobotCard(false)}
-                              />
-                          </div>
-                      </div>
-                  )}
     </DashboardLayout>
   );
 }
